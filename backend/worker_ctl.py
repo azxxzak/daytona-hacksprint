@@ -54,7 +54,7 @@ def start(test: Test, personas: list[dict], media_key: str, filename: str, mime:
         "media_url": SPath(media_key).signed_download_url(expires=3 * 3600),
         "uploads": {name: (d / name).signed_upload_url() for name in ("result.json", "media.bin", "thumb.jpg")},
     }
-    env = {k: os.environ[k] for k in ("ANTHROPIC_API_KEY", "FAST_MODEL", "CHAT_MODEL") if os.getenv(k)}
+    env = {k: os.environ[k] for k in ("ANTHROPIC_API_KEY", "FAST_MODEL", "CHAT_MODEL", "GAZE_MODEL") if os.getenv(k)}
     _save(test.id, status="running", step="sandbox", percent=4, message="Starting a Daytona sandbox",
           started_at=time.time())
     sb = daytona().create(CreateSandboxFromSnapshotParams(
@@ -105,7 +105,7 @@ def poll(test: Test) -> Test:
         return _reload(test)
     summary = prog.get("summary") or {}
     usage = prog.get("usage") or {}
-    llm.record_usage(test.owner, "test-worker", llm.FAST_MODEL, usage.get("in", 0), usage.get("out", 0),
+    llm.record_usage(test.owner, "test-worker", os.getenv("GAZE_MODEL") or llm.FAST_MODEL, usage.get("in", 0), usage.get("out", 0),
                      usage.get("usd", 0.0))
     _save(test.id, status="done", step="done", percent=100, message="", mime=prog.get("mime") or test.mime,
           engaged=summary.get("engaged"), avg_interest=summary.get("avg_interest"), worker_id=None)

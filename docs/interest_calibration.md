@@ -94,6 +94,39 @@ So the rest of the gap comes from the model (about +0.4 with Sonnet) and the per
 real viewers reach across every moment of an ad. Even a well-calibrated panel averaging 3.0 shows a small
 "engaged" share. These are product decisions, not prompt fixes.
 
+## Sonnet as the gaze model (full panels)
+
+`GAZE_MODEL` (default `FAST_MODEL`) picks the gaze panel's model. The API passes it to the worker, and the
+worker's usage row is labelled with it. These are full re-runs with the new prompt and `GAZE_MODEL=claude-sonnet-5-5`:
+
+| Ad | Run | Mean | % of 1/2/3/4/5 | Engaged (≥ 3.5) | Mean ≥ 3 | Per-person SD | Fit vs rest | Cost |
+|---|---|---|---|---|---|---|---|---|
+| FlashAir (60) | old prompt, Haiku | 1.70 | 36 / 58 / 6 / 0 / 0 | 0/60 | 0/60 | 0.37 | 1.98 vs 1.66 | $0.10 |
+| | new prompt, Haiku | 2.29 | 2 / 69 / 28 / 2 / 0 | 1/60 | 3/60 | 0.35 | 2.71 vs 2.24 | $0.09 |
+| | new prompt, Sonnet | **2.66** | 1 / 38 / 55 / 6 / 0 | 4/60 | 21/60 | 0.48 | 3.05 vs 2.61 | $1.42 |
+| Sienta (20) | old prompt, Haiku | 1.84 | 38 / 44 / 16 / 2 / 0 | 0/20 | 1/20 | 0.60 | 2.08 vs 1.38 | $0.07 |
+| | new prompt, Haiku | 2.49 | 2 / 53 / 38 / 6 / 0 | 1/20 | 1/20 | 0.42 | 2.60 vs 2.28 | $0.07 |
+| | new prompt, Sonnet | **2.68** | 2 / 39 / 48 / 11 / 0 | 1/20 | 4/20 | 0.48 | 2.81 vs 2.45 | $1.13 |
+| Crude control (60) | old prompt, Haiku | 1.64 | 45 / 45 / 9 / 0 / 0 | 0/60 | 2/60 | 0.55 | – | $0.09 |
+| | new prompt, Haiku | 2.09 | 8 / 76 / 16 / 0 / 0 | 0/60 | 1/60 | 0.40 | 2.02 vs 2.09 | $0.09 |
+| | new prompt, Sonnet | **2.44** | 2 / 56 / 38 / 4 / 0 | 4/60 | 15/60 | 0.54 | 2.55 vs 2.43 | $1.40 |
+
+What Sonnet buys:
+- A higher level (+0.2 to +0.4) and more spread between viewers (per-person SD 0.48 vs about 0.4). 21 of
+  the 60 FlashAir viewers now average 3 or more, against 3 with Haiku.
+- Fit still decides. Camera users score FlashAir 3.05 vs 2.61, car users score Sienta 2.81 vs 2.45, and the
+  segment order matches Haiku's. Haiku and Sonnet agree on viewer order (per-person r 0.73 for FlashAir,
+  0.94 for Sienta).
+
+What it does not buy:
+- Better separation of ads. Sonnet also scores the crude clip higher (2.44), so the gap between the clip
+  and FlashAir stays at 0.22, against 0.20 with Haiku.
+- 5s never appear, and the means are still under 2.8.
+- The headline stays small: 4 of 60 count as "engaged" at the 3.5 threshold.
+
+Cost: about 15× Haiku for the gaze step ($1.42 vs $0.09 for a 60-viewer, 30 s ad). Haiku stays the default.
+Set `GAZE_MODEL` to switch.
+
 ## Reproduce
 
 ```bash
@@ -102,4 +135,5 @@ git show <old-rev>:core/gaze.py > /tmp/gaze_old.py
 .venv/bin/python scripts/rescore_interest.py baeed07d0f1b:photo --gaze-module /tmp/gaze_old.py --out runs/old.json
 ```
 
-The full experiment cost $2.53 in Haiku/Sonnet calls (about $0.38 per full pass over the three tests).
+Prompt tuning and diagnostics cost $2.53 (about $0.38 per Haiku pass over the three tests). The Sonnet
+run cost $3.95. Add `GAZE_MODEL=claude-sonnet-5-5` to a rescore command to repeat it.

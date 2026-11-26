@@ -1,5 +1,6 @@
 """Ask a vision model where each persona would look in each keyframe, and what they think."""
 import json
+import os
 import re
 from concurrent.futures import ThreadPoolExecutor
 
@@ -8,6 +9,7 @@ from core.llm import CHAT_MODEL, FAST_MODEL, client  # noqa: F401  (re-exported 
 from core.personas import describe
 
 CHUNK = 15  # personas per request
+GAZE_MODEL = os.getenv("GAZE_MODEL") or FAST_MODEL  # the panel's model; Sonnet scores closer to real panels
 
 REALISM = """Realism rules (important):
 - React through their own profile (job, money, family, interests, media habits), not as a marketer would.
@@ -111,7 +113,7 @@ def _ask(keyframe, personas, context, speech="", lang="ja"):
     parts = LANG_PARTS["en" if lang == "en" else "ja"]
     lines = "\n".join(f"- {describe(p)}" for p in personas)
     text, _ = llm.call(
-        model=FAST_MODEL, max_tokens=8000, cache=True, tag="test-gaze",
+        model=GAZE_MODEL, max_tokens=8000, cache=True, tag="test-gaze",
         messages=[{"role": "user", "content": [
             {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
                                          "data": keyframe["jpg_b64"]}},
@@ -148,7 +150,7 @@ def persona_gaze(keyframes, personas, ad_context="", log=print, transcript=None,
                for i, kf in enumerate(keyframes)}
     jobs = [(kf, personas[i:i + CHUNK], windows[kf["t"]])
             for kf in keyframes for i in range(0, len(personas), CHUNK)]
-    log(f"Asking {FAST_MODEL}: {len(jobs)} requests ({len(keyframes)} keyframes × {len(personas)} personas)")
+    log(f"Asking {GAZE_MODEL}: {len(jobs)} requests ({len(keyframes)} keyframes × {len(personas)} personas)")
     results = []
     with ThreadPoolExecutor(max_workers=12) as pool:  # the shared limiter decides real concurrency
         for chunk in pool.map(llm.bind(lambda j: _safe(j, context, log, lang)), jobs):
