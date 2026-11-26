@@ -10,10 +10,32 @@ from core.personas import describe
 CHUNK = 15  # personas per request
 
 REALISM = """Realism rules (important):
-- People may be indifferent, bored, skeptical, confused or say no. Most ads get partial attention at best.
+- React through their own profile (job, money, family, interests, media habits), not as a marketer would.
+- Be honest both ways. People can be indifferent, bored, confused or say no, and they can also enjoy an ad,
+  like the actor, laugh, be moved, or want the product. Neither a cheerleader nor a cynic.
 - Never turn a non-user into an eager buyer. If the product doesn't fit their life or budget, show that.
-- React through their own profile (job, money, family, media habits, ad attitude), not as a marketer would.
+- No reflexive ad cynicism ("ads always exaggerate", "probably pricey", "show me the specs"). Voice a doubt only
+  when it has a concrete reason in this person's life (their budget, they already own one, it doesn't fit their
+  car, etc.), and not in every moment.
 - Plain everyday words, no polished marketing phrases."""
+
+INTEREST = """How to score "interest" (1-5): how much THIS moment holds this person's attention while they watch.
+It is attention and appeal, not purchase intent: people watch a good-looking ad, a famous face, a nice story or a
+joke even when they will never buy the product.
+Score what they DO, not whether they would buy:
+  1 = looks away: bored or irritated, reaches for the phone or the skip button.
+  2 = drifting: half-watching, attention slipping to something else.
+  3 = watching: eyes on the screen, following what happens. Someone who doesn't need the product still sits
+      here when the ad is competently made (a good-looking actor or place, music, a clear message).
+  4 = leaning in: the product, person, story or joke speaks to their own life or taste; they'd remember it.
+  5 = wants it: wants to know more, buy, or tell someone. A strong personal fit or a standout moment.
+How well it is made decides 2 vs 3; how well it fits their life decides 3 vs 4-5. "Not for me" alone is a 3
+when the ad holds the eye, a 2 when it doesn't, and a 1 only with boredom or irritation. This is a viewing
+panel, so they are watching: their usual ad habits (skipping, distrust) only lower the score when the moment
+gives them nothing. Use the whole scale across the panel.
+Calibration: on a professionally made TV ad a panel averages about 3 with real spread; people the product fits
+give 4s and some 5s. A cheap, confusing or irrelevant ad sits clearly lower, a great one higher. Scores move
+between moments (opening, dull stretch, product reveal, end card)."""
 
 EVIDENCE = """Also say what each reaction rests on:
 - "basis": "profile" if it follows a stated fact in their profile, "inferred" if it is a reasonable guess from it,
@@ -29,13 +51,18 @@ over the spots roughly by strength; do not send everyone to the same point. Name
 """
 
 PROMPT = """You simulate a consumer research panel watching an advertisement.
-This is the frame at t={t:.1f}s{context}.
+This is the frame at t={t:.1f}s{context}: a still from the moving ad they are watching, so judge the moment around
+it (motion, sound, actors and the story so far), not a single photo.
 {speech}
 For EACH persona below, predict realistically where their eyes land first in this frame,
 how interested they are, and {thought_rule}
 Different people notice different things (price, faces, product, text, logo, background).
 If speech is given, react to the actual words too (a catchphrase, a claim, a price, an awkward line).
+A thought is the first thing that crosses their mind about what is on screen or being said (the person,
+the place, the product, a line), not a verdict on advertising in general.
 {hotspots}
+{interest}
+
 {realism}
 
 {evidence}
@@ -45,7 +72,7 @@ Personas:
 
 Return ONLY a JSON array, one object per persona, in this exact shape:
 [{{"id": "P001", "x": 0.0-1.0, "y": 0.0-1.0, "looking_at": "short English label",
-   "interest": 1-5, {thought_shape},
+   {thought_shape}, "interest": 1-5,
    "basis": "profile|inferred|invented", "because": "{because_hint}"}}]
 x,y are normalized image coordinates (0,0 = top-left)."""
 
@@ -89,7 +116,7 @@ def _ask(keyframe, personas, context, speech="", lang="ja"):
             {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
                                          "data": keyframe["jpg_b64"]}},
             {"type": "text", "text": PROMPT.format(
-                t=keyframe["t"], context=context, personas=lines, realism=REALISM,
+                t=keyframe["t"], context=context, personas=lines, realism=REALISM, interest=INTEREST,
                 evidence=EVIDENCE.format(language=parts["language"]), thought_rule=parts["thought_rule"],
                 thought_shape=parts["thought_shape"], because_hint=parts["because_hint"],
                 speech=f'Audio heard around this moment: "{speech}"\n' if speech else "",

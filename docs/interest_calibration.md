@@ -1,0 +1,105 @@
+# Persona interest calibration (2026-11-26)
+
+Persona viewers scored real TV ads far lower than real audiences would. The public sample
+(`baeed07d0f1b`, Toshiba FlashAir, 60 viewers) led with "0 of 60 stayed interested" at a mean of 1.63.
+
+## Why the scores were low
+
+1. **The 1–5 scale had no definition.** The gaze prompt only asked for `"interest": 1-5`. With nothing to
+   anchor it, Haiku read "interest" as "would I buy this?", so "not for me" became a 1 or 2 in every moment.
+2. **The realism rules leaned one way.** "Most ads get partial attention at best", together with
+   "skeptical … say no" and profiles that stress ad distrust, produced reflexive cynicism
+   ("Ads like this always make things sound too good", "Probably pricey") whatever was on screen.
+3. **Haiku scores lower than Sonnet.** With the new prompt and the same 15 viewers, Sonnet averages 2.84
+   while Haiku averages 2.43 (see "Remaining gap").
+
+## What changed (`core/gaze.py`)
+
+- New `INTEREST` block: the score measures attention and appeal, not purchase intent, with behavioural
+  anchors (1 looks away, 2 drifting, 3 watching, 4 leaning in, 5 wants it). It says that "how well it is made"
+  decides 2 vs 3 and "how well it fits their life" decides 3 vs 4–5. A plain "not for me" is a 2 or 3, and a 1
+  needs real boredom or irritation. It gives a calibration hint: a professional TV ad averages about 3, and a
+  cheap or irrelevant ad sits clearly lower.
+- `REALISM` is now two-sided ("neither a cheerleader nor a cynic"). Doubts need a concrete reason in the
+  person's life, and "never turn a non-user into an eager buyer" is kept. Interviews (`core/talk.py`) use the
+  same rules.
+- Thoughts react to what is on screen or being said, not to advertising in general. The prompt says each frame
+  is a still from a moving ad, and `interest` now comes after the thought in the JSON, so the score follows the
+  reaction.
+
+## Before / after
+
+Same stored keyframes, panels, transcripts and context; model `claude-haiku-5-5`. "old prompt" is a fresh
+re-run of the previous prompt today, so model drift is controlled for. The control is a crude 7 s clip
+(red circle, yellow box, "SALE 50%", robot voice; keyframes from `38eb0fe45b65`), scored by the FlashAir
+panel. Per-person SD is the spread of the viewers' per-person means.
+
+| Ad | Run | Mean | % of 1/2/3/4/5 | Engaged (mean ≥ 3.5) | Viewers with mean ≥ 3 | Per-person SD |
+|---|---|---|---|---|---|---|
+| FlashAir 30 s (`baeed07d0f1b`) | stored (prod) | 1.63 | 40 / 57 / 3 / 0 / 0 | 0/60 | 0/60 | 0.33 |
+| | old prompt | 1.70 | 36 / 58 / 6 / 0 / 0 | 0/60 | 0/60 | 0.37 |
+| | **new prompt** | **2.29** | 2 / 69 / 28 / 2 / 0 | 1/60 | 3/60 | 0.35 |
+| Sienta owner film (`f6469e6d5f21`) | stored (prod) | 1.85 | 31 / 53 / 15 / 0 / 0 | 0/60 | 1/60 | 0.44 |
+| | old prompt | 1.83 | 31 / 55 / 13 / 0 / 0 | 0/60 | 0/60 | 0.42 |
+| | **new prompt** | **2.45** | 4 / 55 / 35 / 7 / 0 | 1/60 | 8/60 | 0.41 |
+| Sienta, 20 viewers (`fd2e4f43a399`) | stored (prod) | 1.79 | 39 / 45 / 14 / 2 / 0 | 0/20 | 1/20 | 0.54 |
+| | old prompt | 1.84 | 38 / 44 / 16 / 2 / 0 | 0/20 | 1/20 | 0.60 |
+| | **new prompt** | **2.49** | 2 / 53 / 38 / 6 / 0 | 1/20 | 1/20 | 0.42 |
+| Control: crude clip | old prompt | 1.64 | 45 / 45 / 9 / 0 / 0 | 0/60 | 2/60 | 0.55 |
+| | **new prompt** | **2.09** | 8 / 76 / 16 / 0 / 0 | 0/60 | 1/60 | 0.40 |
+
+### Still critical where it should be
+
+- **Ad ranking.** New: control 2.09 < FlashAir 2.29 < Sienta 2.45 / 2.49. Old: control 1.64 ≈ FlashAir 1.70.
+  The old prompt could hardly tell the crude clip from a real commercial. The new gap (0.20) is wider, but
+  still small.
+- **Product fit still decides.** Fit groups come from keyword matches on profile text (photo/camera for
+  FlashAir, car/driving for Sienta):
+
+  | Ad | Fit vs rest, old | Fit vs rest, new |
+  |---|---|---|
+  | FlashAir (photo, n=7) | 1.98 vs 1.66 (+0.32) | 2.71 vs 2.24 (+0.47) |
+  | Sienta 60 (car, n=37) | 1.98 vs 1.59 (+0.39) | 2.56 vs 2.26 (+0.30) |
+  | Sienta 20 (car, n=13) | 2.08 vs 1.38 (+0.70) | 2.60 vs 2.28 (+0.32) |
+  | Control (photo, n=7) | n/a | 2.02 vs 2.09 (none, as expected) |
+
+  Segment order is still sensible. "Raising kids" is the top tag for FlashAir (2.54). "Rural" and "High
+  income" are top for Sienta (2.63 / 2.64). "Budget-minded" is the top tag for the half-price control (2.47)
+  and the lowest for FlashAir (2.10).
+- **Viewer order is kept.** The correlation of per-person means between the old and new prompts is 0.73
+  (FlashAir), 0.88 and 0.94 (Sienta). The scale moved up; the panel was not reshuffled.
+- **Dips are kept.** The end card is still the low point of every curve (Sienta 2.52 → 1.67, FlashAir
+  2.42 → 2.08).
+- **Less cynicism, not none.** The share of thoughts with stock ad-cynicism ("always exaggerate", "pricey",
+  "trick", "specs", "distrust") fell from 14% to 5% (FlashAir) and from 10% to 5% (Sienta). The control keeps
+  11%.
+
+## Remaining gap
+
+Means are now 2.3–2.5, still below the 2.8–3.3 typical of real TV-ad panels, and 5s never appear.
+Prompt wording no longer moves Haiku. On the same 15 FlashAir viewers (6 frames), these variants all land
+at 2.36–2.49: renaming the field to "attention", hiding the profile's ad-attitude and barriers, removing the
+realism rules, few-shot examples, the full transcript in context, and 5 viewers per request.
+What does move it:
+
+| Variant (15 FlashAir viewers, 90 scores) | Mean | % of 1/2/3/4/5 |
+|---|---|---|
+| new prompt, Haiku | 2.43 | 2 / 58 / 34 / 6 / 0 |
+| new prompt, demographics only (no profile text) | 2.69 | 0 / 43 / 44 / 12 / 0 |
+| new prompt, **Sonnet** | **2.84** | 0 / 26 / 64 / 10 / 0 |
+| minimal rules, no anchors ("5 = very interested") | 1.99 | 23 / 54 / 22 / 0 / 0 |
+
+So the rest of the gap comes from the model (about +0.4 with Sonnet) and the persona-bank profiles (about
++0.25 without them). Separately, the "engaged" headline uses a per-person mean of 3.5 or more, which very few
+real viewers reach across every moment of an ad. Even a well-calibrated panel averaging 3.0 shows a small
+"engaged" share. These are product decisions, not prompt fixes.
+
+## Reproduce
+
+```bash
+git show <old-rev>:core/gaze.py > /tmp/gaze_old.py
+.venv/bin/python scripts/rescore_interest.py baeed07d0f1b:photo f6469e6d5f21:car fd2e4f43a399:car --out runs/new.json
+.venv/bin/python scripts/rescore_interest.py baeed07d0f1b:photo --gaze-module /tmp/gaze_old.py --out runs/old.json
+```
+
+The full experiment cost $2.53 in Haiku/Sonnet calls (about $0.38 per full pass over the three tests).
