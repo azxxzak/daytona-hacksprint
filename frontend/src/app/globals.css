@@ -57,6 +57,14 @@ html[lang="ja"] :is(p, li, dd) {
 .on-dark :focus-visible {
   outline-color: #fff;
 }
+/* A scrolling box must contain its absolutely placed children (sr-only labels, badges). Otherwise their
+   containing block is an ancestor outside the scroll area, so rows scrolled out of view still stretch
+   the page and leave blank space below the content. Base layer: `absolute`/`sticky` utilities still win. */
+.overflow-auto,
+.overflow-y-auto,
+.overflow-x-auto {
+  position: relative;
+}
 }
 
 button:not(:disabled),
