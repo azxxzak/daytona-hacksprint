@@ -939,9 +939,45 @@ def unshare_test(test_id: str, user: User = auth.CurrentUser):
         s.commit()
 
 
+SAMPLE_SLUG_RE = re.compile(r"[a-z0-9]{1,16}")
+
+
+def _samples() -> list[dict]:
+    """Public demo reports, in display order. SAMPLES is a JSON list of
+    {slug, token, title?, credit?: {text, url, license, license_url}}; each is served at /share/sample-<slug>,
+    and /share/sample is the first. Without SAMPLES, SAMPLE_SHARE_TOKEN + SAMPLE_CREDIT give one sample."""
+    try:
+        raw = json.loads(os.getenv("SAMPLES", "") or "null")
+    except ValueError:
+        raw = None
+    if not isinstance(raw, list):
+        tok = os.getenv("SAMPLE_SHARE_TOKEN", "")
+        try:
+            credit = json.loads(os.getenv("SAMPLE_CREDIT", "") or "null")
+        except ValueError:
+            credit = None
+        raw = [{"slug": "main", "token": tok, "credit": credit}] if tok else []
+    out = []
+    for x in raw:
+        if isinstance(x, dict) and SAMPLE_SLUG_RE.fullmatch(str(x.get("slug", ""))) and SHARE_RE.fullmatch(str(x.get("token", ""))):
+            out.append(x)
+    return out
+
+
+def _sample(token: str) -> dict | None:
+    """The sample behind an alias: `sample` (the first) or `sample-<slug>`. None for ordinary share tokens."""
+    samples = _samples()
+    if token == "sample":
+        return samples[0] if samples else {}
+    if token.startswith("sample-"):
+        return next((x for x in samples if x["slug"] == token[7:]), {})
+    return None
+
+
 def _shared(token: str) -> Test:
-    """`sample` is the public demo report (SAMPLE_SHARE_TOKEN), linked from the sign-in page."""
-    real = os.getenv("SAMPLE_SHARE_TOKEN", "") if token == "sample" else token
+    """`sample` / `sample-<slug>` are the public demo reports (SAMPLES), linked from the sign-in page."""
+    sample = _sample(token)
+    real = sample.get("token", "") if sample is not None else token
     if not SHARE_RE.fullmatch(real or ""):
         raise HTTPException(404, "This link is not valid or was turned off.")
     with db.session() as s:
@@ -951,12 +987,8 @@ def _shared(token: str) -> Test:
     return t
 
 
-def _sample_credit() -> dict | None:
-    """SAMPLE_CREDIT: JSON {text, url, license, license_url} for an openly licensed sample ad (shown on the page)."""
-    try:
-        c = json.loads(os.getenv("SAMPLE_CREDIT", "") or "null")
-    except ValueError:
-        return None
+def _sample_credit(c) -> dict | None:
+    """Attribution for an openly licensed sample ad: {text, url, license, license_url} (shown on the page)."""
     if not isinstance(c, dict) or not c.get("text"):
         return None
     ok = lambda u: u if isinstance(u, str) and u.startswith("https://") else None  # noqa: E731
@@ -966,11 +998,17 @@ def _sample_credit() -> dict | None:
 
 @app.get("/api/share/sample/available")
 def sample_available():
-    try:
-        _shared("sample")
-        return {"available": True}
-    except HTTPException:
-        return {"available": False}
+    """The public samples that resolve to a finished test, for the sign-in page and the sample switcher."""
+    items = []
+    for x in _samples():
+        alias = f"sample-{x['slug']}"
+        try:
+            t = _shared(alias)
+        except HTTPException:
+            continue
+        items.append({"token": alias, "name": str(x.get("title") or t.name)[:120], "media_kind": t.media_kind,
+                      "viewers": t.viewers, "engaged": t.engaged, "thumb_url": f"/api/share/{alias}/thumb.jpg"})
+    return {"available": bool(items), "samples": items}
 
 
 @app.get("/api/share/{token}")
@@ -987,8 +1025,11 @@ def shared_test(token: str, response: Response):
             p["name"] = f"Viewer {p['id'][1:].lstrip('0') or '0'}"
     out.update(media_url=f"{base}/media", thumb_url=f"{base}/thumb.jpg", api_base=base, read_only=True,
                context="", panel_from=None)
-    if token == "sample":
-        out["credit"] = _sample_credit()
+    sample = _sample(token)
+    if sample:
+        out["credit"] = _sample_credit(sample.get("credit"))
+        if sample.get("title"):
+            out["name"] = str(sample["title"])[:120]
     response.headers["X-Robots-Tag"] = "noindex, nofollow"
     return out
 

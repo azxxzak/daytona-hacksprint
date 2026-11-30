@@ -5,17 +5,17 @@ import { Suspense } from "react";
 import { Eye } from "lucide-react";
 import { useApi } from "@/lib/hooks";
 import { errorText } from "@/lib/errors";
-import type { Test } from "@/lib/types";
+import type { SampleItem, Test } from "@/lib/types";
 import { LangSwitch } from "../app-shell";
 import { useI18n } from "../i18n-provider";
-import { Logo, Skeleton, buttonClass } from "../ui";
+import { Logo, Skeleton, buttonClass, cx } from "../ui";
 import { Report } from "./report";
 
 /** Public, read-only report behind a share link (no sign-in). */
 export function SharePage({ token }: { token: string }) {
   const { t } = useI18n();
   const { data, error, loading } = useApi<Test>(`/api/share/${encodeURIComponent(token)}`);
-  const sample = token === "sample";
+  const sample = token === "sample" || token.startsWith("sample-");
   return (
     <div className="min-h-dvh">
       <header className="sticky top-0 z-30 border-b border-line/70 bg-surface/80 backdrop-blur-xl backdrop-saturate-150">
@@ -38,6 +38,7 @@ export function SharePage({ token }: { token: string }) {
             <div className="mb-6 rounded-card bg-surface shadow-card px-4 py-3 text-sm leading-relaxed text-mute">
               <p>{sample ? t("share.sampleNote") : t("share.note")}</p>
               {data.credit && <Credit c={data.credit} />}
+              {sample && <SampleSwitch token={token} />}
             </div>
             <Suspense><Report test={data} onRenamed={() => {}} /></Suspense>
           </>
@@ -53,6 +54,33 @@ export function SharePage({ token }: { token: string }) {
         )}
       </main>
     </div>
+  );
+}
+
+/** Links to the other public samples (only when there is more than one). */
+function SampleSwitch({ token }: { token: string }) {
+  const { t } = useI18n();
+  const { data } = useApi<{ samples?: SampleItem[] }>("/api/share/sample/available");
+  const items = data?.samples ?? [];
+  if (items.length < 2) return null;
+  const current = token === "sample" ? items[0].token : token;
+  return (
+    <nav aria-label={t("share.samples")} className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-line pt-2.5 text-xs">
+      <span className="mr-1">{t("share.samples")}:</span>
+      {items.map((s) => (
+        <Link
+          key={s.token}
+          href={`/share/${s.token}`}
+          aria-current={s.token === current ? "page" : undefined}
+          className={cx(
+            "max-w-[16rem] truncate rounded-full px-2.5 py-1 font-medium transition-colors",
+            s.token === current ? "bg-ink text-white" : "bg-canvas text-ink hover:bg-line",
+          )}
+        >
+          {s.name}
+        </Link>
+      ))}
+    </nav>
   );
 }
 

@@ -144,3 +144,13 @@ export type TalkSummary = {
   suggestion: string | null;
 };
 export type Talk = TalkSummary & { messages: TalkMessage[] };
+
+/** A public demo report, from /api/share/sample/available. `token` is its alias: sample-<slug>. */
+export type SampleItem = {
+  token: string;
+  name: string;
+  media_kind: string;
+  viewers: number;
+  engaged: number | null;
+  thumb_url: string;
+};

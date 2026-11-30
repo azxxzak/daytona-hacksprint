@@ -9,6 +9,7 @@ import { errorText } from "@/lib/errors";
 import { LangSwitch } from "@/components/app-shell";
 import { useI18n } from "@/components/i18n-provider";
 import { Button, Logo, Spinner, useDocTitle } from "@/components/ui";
+import type { SampleItem } from "@/lib/types";
 
 export default function LoginPage() {
   const { t } = useI18n();
@@ -18,10 +19,12 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const errId = useId();
-  const [sample, setSample] = useState(false);
+  const [samples, setSamples] = useState<SampleItem[]>([]);
   useDocTitle(t("login.title"));
   useEffect(() => {
-    api<{ available: boolean }>("/api/share/sample/available", { noRedirect: true }).then((r) => setSample(r.available)).catch(() => {});
+    api<{ available: boolean; samples?: SampleItem[] }>("/api/share/sample/available", { noRedirect: true })
+      .then((r) => setSamples(r.samples ?? (r.available ? [{ token: "sample", name: "", media_kind: "", viewers: 0, engaged: null, thumb_url: "" }] : [])))
+      .catch(() => {});
   }, []);
 
   const submit = async (e: React.FormEvent) => {
@@ -87,9 +90,9 @@ export default function LoginPage() {
               {busy ? t("login.submitting") : t("login.submit")}
             </Button>
           </form>
-          {sample && (
+          {samples.length === 1 && (
             <Link
-              href="/share/sample"
+              href={`/share/${samples[0].token}`}
               className="group mt-8 flex items-center gap-3 rounded-2xl border border-line bg-surface p-3 pr-4 text-sm shadow-card transition-[box-shadow,transform] hover:-translate-y-0.5 hover:shadow-lift"
             >
               <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-xl bg-ink text-lime">
@@ -99,10 +102,42 @@ export default function LoginPage() {
               <ArrowRight size={16} aria-hidden className="text-mute transition-transform group-hover:translate-x-0.5 group-hover:text-ink" />
             </Link>
           )}
+          {samples.length > 1 && <SampleList samples={samples} />}
         </div>
       </section>
       <HeroPanel />
     </main>
+  );
+}
+
+/** Several public demo reports: thumbnail, ad name and the headline number, one row each. */
+function SampleList({ samples }: { samples: SampleItem[] }) {
+  const { t } = useI18n();
+  return (
+    <section aria-labelledby="samples-h" className="mt-8">
+      <h2 id="samples-h" className="mb-2.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-mute">
+        <Eye size={13} aria-hidden /> {t("login.samples")}
+      </h2>
+      <ul className="overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
+        {samples.map((s) => (
+          <li key={s.token} className="border-b border-line last:border-b-0">
+            <Link href={`/share/${s.token}`} className="group flex items-center gap-3 p-2.5 pr-4 transition-colors hover:bg-canvas">
+              <span className="relative aspect-video w-20 shrink-0 overflow-hidden rounded-lg bg-ink">
+                {/* eslint-disable-next-line @next/next/no-img-element -- signed storage URL behind a redirect */}
+                <img src={s.thumb_url} alt="" loading="lazy" className="size-full object-cover" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium">{s.name}</span>
+                {s.engaged != null && s.viewers > 0 && (
+                  <span className="block text-xs text-mute">{t("dash.engaged", { n: s.engaged, total: s.viewers })}</span>
+                )}
+              </span>
+              <ArrowRight size={16} aria-hidden className="shrink-0 text-mute transition-transform group-hover:translate-x-0.5 group-hover:text-ink" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
