@@ -20,7 +20,7 @@ from core.store import SPath
 
 log = logging.getLogger("adlens.worker")
 ROOT = Path(__file__).resolve().parent.parent
-SNAPSHOT = os.getenv("WORKER_SNAPSHOT", "adlens-worker-v2")   # v2: UNISAL attention model baked in
+SNAPSHOT = os.getenv("WORKER_SNAPSHOT", "adlens-worker-v3")   # v3: Whisper large-v3-turbo, 2 CPU / 4 GB (v2: UNISAL)
 JOB_DIR = "/home/daytona/job"
 WORKER_FILES = ["core/__init__.py", "core/analyze_video.py", "core/attention.py", "core/gaze.py", "core/llm.py", "core/personas.py",
                 "core/persona_profile.py", "core/themes.py", "core/store.py", "core/summary.py", "core/worker.py"]

@@ -72,7 +72,10 @@ def model_maps(model, path: str, duration: float) -> list[tuple[float, np.ndarra
 
 
 def transcribe(src: str) -> list:
-    """Speech-to-text with timestamps (Whisper, CPU). Returns [] if no speech or on failure."""
+    """Speech-to-text with timestamps (Whisper, CPU). Returns [] if no speech or on failure.
+    large-v3-turbo with beam search: "base" garbled Japanese ad copy and product names (fixed in
+    docs/transcription.md). No initial_prompt: an English ad note as the prompt made Whisper translate
+    Japanese speech into English."""
     try:
         import os
 
@@ -87,8 +90,8 @@ def transcribe(src: str) -> list:
         audio = np.frombuffer(raw, dtype=np.float32)
         if audio.size < 16000:
             return []
-        model = WhisperModel(os.getenv("WHISPER_MODEL", "base"), device="cpu", compute_type="int8")
-        segments, info = model.transcribe(audio, vad_filter=True, beam_size=1)
+        model = WhisperModel(os.getenv("WHISPER_MODEL", "large-v3-turbo"), device="cpu", compute_type="int8")
+        segments, info = model.transcribe(audio, vad_filter=True, beam_size=5)
         out = [{"start": round(s.start, 2), "end": round(s.end, 2), "text": s.text.strip()}
                for s in segments if s.text.strip()]
         print(f"speech language={info.language} p={info.language_probability:.2f}")
