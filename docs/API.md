@@ -50,7 +50,7 @@ type Test = TestSummary & {
   personas: Persona[];
   gaze: Gaze[];
   summary: {
-    engaged: number; total: number;            // viewers with mean interest >= 3.5
+    engaged: number; total: number;            // viewers with interest >= 3 in at least half the moments (core/summary.is_engaged)
     avg_interest: number;
     low_t: number | null;                      // second where panel interest was lowest
     top_focus: string | null;

@@ -22,6 +22,7 @@ from backend import auth, db, worker_ctl  # noqa: E402
 from backend.db import Test, User  # noqa: E402
 from core import avatars, library, llm, persona_profile, store, themes as themes_mod  # noqa: E402
 from core import localize  # noqa: E402
+from core import summary as summary_mod  # noqa: E402
 from core import talk as talk_mod  # noqa: E402
 from core.gaze import chat_with_persona  # noqa: E402
 from core.personas import load_csv, sample_personas, with_colors  # noqa: E402
@@ -468,7 +469,7 @@ def _test_out(t: Test) -> dict:
                    grid=a.get("grid", [48, 27]), frames=[{"t": x["t"], "heat": x["heat"]} for x in a["frames"]],
                    transcript=a.get("transcript", []), personas=[persona_out(p) for p in r["personas"]],
                    heat_model=a.get("heat_model", "spectral"),
-                   gaze=[{**g, "thought_en": g.get("thought_en", "")} for g in r["gaze"]], summary=r["summary"],
+                   gaze=[{**g, "thought_en": g.get("thought_en", "")} for g in r["gaze"]], summary=summary_mod.fresh(r),
                    themes=r.get("themes"))
     elif t.status in ("queued", "running"):
         try:  # the panel is known from the start, so the progress view can show who is watching

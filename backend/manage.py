@@ -3,6 +3,7 @@
   python -m backend.manage create-user someone@example.com "Name"     # asks for the password
   python -m backend.manage import-legacy someone@example.com          # copy old Streamlit reports into this account
   python -m backend.manage migrate-sqlite                             # copy users + tests from data/adlens.db into DATABASE_URL
+  python -m backend.manage recount-engaged [--write]                  # recount tests.engaged under the current rule
 """
 import getpass
 import json
@@ -92,6 +93,30 @@ def migrate_sqlite():
     print("migrated", n)
 
 
+def recount_engaged(*flags):
+    """Recount Test.engaged from each stored result (the dashboard reads this column; reports recount on read).
+    Dry run unless --write. Only the count changes; scores and result files are left as they are."""
+    write = "--write" in flags
+    changed = 0
+    with db.session() as s:
+        for t in s.exec(select(Test).where(Test.status == "done")).all():
+            try:
+                summary = summarize(json.loads((db.test_dir(t.id) / "result.json").read_text())["gaze"])
+            except (FileNotFoundError, OSError, ValueError, KeyError):
+                print(t.id, "result missing, skipped")
+                continue
+            new = summary["engaged"] if summary else None
+            if new != t.engaged:
+                print(f"{t.id}  {t.engaged} -> {new} / {t.viewers}")
+                changed += 1
+                if write:
+                    t.engaged = new
+                    s.add(t)
+        if write:
+            s.commit()
+    print(f"{changed} tests {'updated' if write else 'would change (dry run; pass --write to apply)'}")
+
+
 if __name__ == "__main__":
     cmd, *args = sys.argv[1:] or ["help"]
     if cmd == "create-user":
@@ -100,5 +125,7 @@ if __name__ == "__main__":
         import_legacy(*args)
     elif cmd == "migrate-sqlite":
         migrate_sqlite()
+    elif cmd == "recount-engaged":
+        recount_engaged(*args)
     else:
         print(__doc__)

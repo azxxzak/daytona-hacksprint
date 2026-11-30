@@ -16,8 +16,8 @@ from datetime import datetime, timezone
 
 from core import llm
 from core.llm import CHAT_MODEL
+from core.summary import is_engaged
 
-ENGAGED_AT = 3.5
 SEGMENTS = [("<25", "lt25"), ("25-34", "25_34"), ("35-44", "35_44"), ("45+", "45plus"),
             ("Female", "female"), ("Male", "male")]
 TOKEN = re.compile(r"\{\{\s*([A-Za-z0-9_]+)\s*\}\}")
@@ -51,25 +51,30 @@ def segment_of(p: dict) -> list[str]:
     return out
 
 
-def persona_means(result: dict) -> dict[str, float]:
+def persona_scores(result: dict) -> dict[str, list[int]]:
     acc = defaultdict(list)
     for g in result.get("gaze", []):
         acc[g["id"]].append(g["interest"])
-    return {k: sum(v) / len(v) for k, v in acc.items() if v}
+    return {k: v for k, v in acc.items() if v}
+
+
+def persona_means(result: dict) -> dict[str, float]:
+    return {k: sum(v) / len(v) for k, v in persona_scores(result).items()}
 
 
 def compute_numbers(result: dict, lang: str = "en") -> list[dict]:
     ja = lang == "ja"
     L = (lambda ja_, en_: ja_ if ja else en_)
     personas = result.get("personas", [])
-    means = persona_means(result)
+    scores = persona_scores(result)
+    means = {k: sum(v) / len(v) for k, v in scores.items()}
     nums: list[dict] = []
 
     def add(key, label, value):
         nums.append({"key": key, "label": label, "value": str(value)})
 
     total = len(personas)
-    engaged = sum(1 for p in personas if means.get(p["id"], 0) >= ENGAGED_AT)
+    engaged = sum(1 for p in personas if is_engaged(scores.get(p["id"], [])))
     allvals = [v for v in means.values()]
     avg = sum(allvals) / len(allvals) if allvals else 0.0
     add("panel_size", L("パネル人数", "Panel size"), total)
@@ -91,7 +96,7 @@ def compute_numbers(result: dict, lang: str = "en") -> list[dict]:
         if not members:
             continue
         m = [means[p["id"]] for p in members]
-        eng = sum(1 for x in m if x >= ENGAGED_AT)
+        eng = sum(1 for p in members if is_engaged(scores[p["id"]]))
         add(f"seg_{slug}_n", L(f"{name} 人数", f"{name} panel size"), len(members))
         add(f"seg_{slug}_avg", L(f"{name} 平均関心度", f"{name} average interest"), f"{sum(m) / len(m):.1f}")
         add(f"seg_{slug}_engaged", L(f"{name} 関心が高い割合", f"{name} engaged share"),

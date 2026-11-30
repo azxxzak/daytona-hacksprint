@@ -127,6 +127,30 @@ What it does not buy:
 Cost: about 15× Haiku for the gaze step ($1.42 vs $0.09 for a 60-viewer, 30 s ad). Haiku stays the default.
 Set `GAZE_MODEL` to switch.
 
+## "Engaged" rule (changed 2026-11-30)
+
+A viewer now counts as engaged ("Kept watching") when their interest is 3 or higher in at least half the
+moments. The old rule was a per-person mean of 3.5 or more. The rule lives in `core/summary.is_engaged`, and the
+headline, dashboard, decision report (including segment shares) and A/B compare all use it.
+
+Share of viewers counted as engaged (new prompt, Haiku):
+
+| Rule | FlashAir | Sienta 60 | Sienta 20 | Crude control | Camera users, FlashAir |
+|---|---|---|---|---|---|
+| mean ≥ 3.5 (old) | 2% | 2% | 5% | 0% | 1 of 7 |
+| mean ≥ 3.0 | 5% | 13% | 5% | 2% | 2 of 7 |
+| **≥ 3 in at least half the moments** | **32%** | **40%** | **45%** | **18%** | **5 of 7** |
+| ≥ 3 in at least two-thirds of the moments | 22% | 23% | 30% | 17% | 4 of 7 |
+
+The new rule separates real ads from the crude clip by 14–27 points (the means differ by only 0.2), and a single
+dull end card can't push a viewer out of the count. Sonnet keeps the same order: 63% and 70% on the real ads,
+43% on the clip.
+
+Stored tests: reports and compare recount from the stored scores whenever they are loaded. The dashboard
+reads `tests.engaged`, so run `python -m backend.manage recount-engaged --write` once to update it (without
+`--write` it only prints the changes). Stored scores still come from the old prompt, so the FlashAir sample
+only moves from 0 to 1 of 60. The full gain needs a re-score with the new prompt.
+
 ## Reproduce
 
 ```bash

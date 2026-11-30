@@ -37,7 +37,7 @@ const en = {
   "dash.new": "New test",
   "dash.emptyTitle": "Run your first test",
   "dash.emptyBody": "Upload a video or banner, pick an audience, and see where attention goes.",
-  "dash.engaged": "{n} / {total} engaged",
+  "dash.engaged": "{n} / {total} kept watching",
   "dash.queued": "Waiting to start",
   "dash.running": "Running",
   "dash.done": "Done",
@@ -101,7 +101,7 @@ const en = {
 
   // report
   "rep.viewersCount": "{n} viewers",
-  "rep.verdict": "{engaged} of {total} viewers stayed interested.",
+  "rep.verdict": "{engaged} of {total} viewers kept watching.",
   "rep.verdictDip": "Attention dipped most at {t}.",
   "rep.topFocus": "Top focus",
   "rep.avgInterest": "Average interest",
@@ -109,7 +109,7 @@ const en = {
   "rep.tabResults": "Results",
   "rep.tabViewers": "Viewers",
   "rep.tabs": "Report sections",
-  "rep.engagedLabel": "Stayed interested",
+  "rep.engagedLabel": "Kept watching",
   "rep.lowLabel": "Biggest dip",
 
   // player

@@ -13,6 +13,7 @@ import re
 from statistics import mean, stdev
 
 from core import llm
+from core.summary import fresh
 
 TIE_GAP = 0.2          # mean-interest gap (1-5 scale) below which we never call a winner
 SEGMENTS = [("a1", lambda p: _age(p) < 25), ("a2", lambda p: 25 <= _age(p) < 35), ("a3", lambda p: 35 <= _age(p) < 45),
@@ -63,7 +64,7 @@ def _sign_p(wins: int, losses: int) -> float:
 
 
 def _side(t: dict, result: dict) -> dict:
-    s = result.get("summary") or {}
+    s = fresh(result) or {}
     a = result.get("analysis") or {}
     dur = a.get("duration") or 0
     curve = [{"x": round(c["t"] / dur, 4) if dur else 0, "t": c["t"], "avg": c["avg"]} for c in s.get("curve") or []]
