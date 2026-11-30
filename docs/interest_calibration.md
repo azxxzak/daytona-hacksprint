@@ -153,14 +153,19 @@ only moves from 0 to 1 of 60. The full gain needs a re-score with the new prompt
 
 ## Production update (2026-11-30)
 
-- The public sample (`baeed07d0f1b`, FlashAir, 60 viewers) was re-scored with the new prompt on Haiku, and
-  its themes were regenerated. Kept watching went from 0 to 18 of 60, and average interest from 1.63 to 2.27.
-  It cost $0.12 and was not logged to the Usage table. The old file is kept as
-  `tests/baeed07d0f1b/result.pre-calibration-2026-11-30.json`; copy it back over `result.json` to undo.
-- `recount-engaged --write` updated 8 more tests, which still hold old-prompt scores (for example
-  `f7f779f90a74` 2 -> 8 of 20, `f6469e6d5f21` 0 -> 4 of 60). Running it again changes nothing.
-- The API caches finished results in memory (`store.cached_json`, keyed on status and percent), so a running
-  backend keeps showing the old sample until it restarts.
+- The public sample (`/share/sample`, `SAMPLE_SHARE_TOKEN`) is `f6469e6d5f21`, the Toyota Sienta owner film
+  with 60 viewers. It was re-scored with the new prompt on Haiku, and its themes were regenerated. Kept watching
+  went from 0 to 28 of 60, and average interest from 1.85 to 2.46. The live endpoint returns the new numbers.
+  The run cost $0.26.
+- `baeed07d0f1b` (FlashAir, 60 viewers) was re-scored the same way first, by mistake: it is named "(sample)"
+  but is not shared. Kept watching went from 0 to 18 of 60, and average interest from 1.63 to 2.27. That run
+  cost $0.12.
+- Neither run was logged to the Usage table. Each test keeps its old file as
+  `tests/<id>/result.pre-calibration-2026-11-30.json`; copy it back over `result.json` to undo.
+- `recount-engaged --write` updated 8 other tests, which still hold old-prompt scores (for example
+  `f7f779f90a74` went from 2 to 8 of 20). Running it again changes nothing.
+- The API caches finished results in memory (`store.cached_json`, keyed on status and percent), so a backend
+  that is already running can show an old report until it restarts.
 
 ## Reproduce
 
