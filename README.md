@@ -31,7 +31,7 @@ A trained attention model maps where eyes go, and the report shows when interest
 1. **Upload an ad.** A video (MP4) or a still banner, plus a line of context about the product and audience.
 2. **Pick a panel.** 5 to 60 viewers drawn from a bank of about 5,000 synthetic Japanese residents (age, gender, prefecture, job, income, household, media habits, values), or reuse a saved panel.
 3. **Watch it run.** A fresh [Daytona](https://www.daytona.io) sandbox maps attention frame by frame, transcribes speech, and asks Claude where each persona looks at each moment and what they think.
-4. **Read the report.** A one-line headline ("12 of 60 viewers stayed interested"), the interest curve by segment, themes in what viewers said, a decision report you can export to PowerPoint, and live market research with cited sources.
+4. **Read the report.** A one-line headline ("28 of 60 viewers kept watching": a viewer counts if they score 3 or more in at least half the moments), the interest curve by segment, themes in what viewers said, a decision report you can export to PowerPoint, and live market research with cited sources.
 
 The viewers are simulated, not real survey respondents. AdLens is a fast, cheap first read before a real test, and the report says so.
 
@@ -72,11 +72,12 @@ flowchart LR
 - **`backend/`**: FastAPI, deployed as one Vercel Python function (`api/index.py`) in Tokyo (`hnd1`). It owns auth, the persona bank, test lifecycle, sharing, A/B comparison and reports.
 - **`core/worker.py`**: runs inside a per-test Daytona sandbox started from a prebuilt snapshot (`scripts/build_worker_snapshot.py`). The sandbox has no database or storage keys: it reads the ad through a signed GET URL and writes results through signed PUT URLs. The API polls its `progress.json` and deletes the sandbox when the run ends, so there are no background threads on serverless.
 - **`core/attention.py`**: the attention map comes from UNISAL (ECCV 2020), exported to ONNX and run on CPU in the worker.
-- **`core/gaze.py`**: the persona panel. For each keyframe, Claude gets the frame, the model's strongest hotspots, the transcript and each persona's profile, and returns where that persona looks, an interest score from 1 to 5, and an inner thought.
+- **`core/gaze.py`**: the persona panel. For each keyframe, Claude gets the frame, the model's strongest hotspots, the transcript and each persona's profile, and returns where that persona looks, an inner thought, and an interest score from 1 to 5. The panel runs on Haiku by default; set `GAZE_MODEL` to use Sonnet, which costs about 15 times more.
 
 ## Engineering highlights
 
 - **Benchmarked against real eye tracking.** Attention maps were scored on MIT1003 and the UEyes poster set with standard saliency metrics. The trained model reached CC 0.70 on MIT1003, against 0.38 for the old spectral map and 0.42 for a centre blob. Grounding persona gaze in the model's hotspots lifted persona CC from 0.49 to 0.63. Full write-up: [`docs/attention_benchmark.md`](docs/attention_benchmark.md).
+- **Calibrated interest scores.** The 1–5 scale has behavioural anchors (1 looks away, 3 watching, 5 wants it) and measures attention, not purchase intent. The realism rules work both ways, so personas are neither cheerleaders nor reflexive cynics. `scripts/rescore_interest.py` re-scores stored tests offline. Write-up: [`docs/interest_calibration.md`](docs/interest_calibration.md).
 - **The LLM never types a number.** Every figure in the decision report is computed in code. The model writes `{{key}}` tokens; any prose with stray digits is retried once, then dropped (`core/decision_report.py`).
 - **Fair A/B tests.** When version B reuses version A's exact panel, viewers are paired and compared with a sign test; different panels get Welch's test and a warning. Small gaps are called a tie (`core/compare.py`).
 - **One door for every Claude call.** Adaptive concurrency (AIMD on 429/529), jittered retries, per-user cost accounting and a monthly spend limit (`core/llm.py`).
@@ -92,7 +93,7 @@ flowchart LR
 | API | FastAPI, SQLModel, Pydantic, bcrypt, itsdangerous |
 | Data | Supabase Postgres, Supabase Storage (SQLite and a local folder in development) |
 | Compute | Daytona sandboxes from a prebuilt snapshot |
-| AI | Claude (Haiku for the panel, Sonnet for themes, reports and chat, web search for market research), UNISAL saliency model on ONNX Runtime, faster-whisper, OpenAI Images for portraits |
+| AI | Claude (Haiku for the panel by default, Sonnet for themes, reports and chat, web search for market research), UNISAL saliency model on ONNX Runtime, faster-whisper, OpenAI Images for portraits |
 | Video | OpenCV, ffmpeg |
 | Export | python-pptx (editable decks with native charts) |
 | Hosting | Vercel (frontend and API, Tokyo region) |
