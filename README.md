@@ -114,7 +114,7 @@ docs/        API contract, attention benchmark, README images
 You need Python 3.12, Node 20+, and API keys for Claude and Daytona (an OpenAI key is optional, for persona portraits).
 
 ```bash
-git clone https://github.com/azxxzak/daytona-hacksprint.git adlens && cd adlens
+git clone https://github.com/azxxzak/adlens.git && cd adlens
 python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
 cp .env.example .env    # then fill in the keys
